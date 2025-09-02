@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hugging Face Chatbot</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .chat-container {
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.2);
+            width: 450px;
+            height: 650px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .chat-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            text-align: center;
+            position: relative;
+        }
+
+        .header-title {
+            font-size: 18px;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .header-subtitle {
+            font-size: 12px;
+            opacity: 0.9;
+        }
+
+        .api-key-section {
+            background: #f8f9fa;
+            padding: 15px;
+            border-bottom: 1px solid #dee2e6;
+        }
+
+        .api-key-input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 14px;
+            margin-bottom: 10px;
+        }
+
+        .api-key-btn {
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 12px;
+            margin-right: 10px;
+        }
+
+        .api-key-btn:hover {
+            background: #5a67d8;
+        }
+
+        .api-status {
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .status-connected { color: #28a745; }
+        .status-disconnected { color: #dc3545; }
+
+        .chat-messages {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .message {
+            max-width: 85%;
+            padding: 12px 16px;
+            border-radius: 18px;
+            word-wrap: break-word;
+            animation: fadeIn 0.3s ease-in;
+            line-height: 1.4;
+        }
+
+        .user-message {
+            background: #667eea;
+            color: white;
+            align-self: flex-end;
+            border-bottom-right-radius: 4px;
+        }
+
+        .bot-message {
+            background: #f1f3f5;
+            color: #333;
+            align-self: flex-start;
+            border-bottom-left-radius: 4px;
+        }
+
+        .error-message {
+            background: #ffe6e6;
+            color: #d63031;
+            align-self: flex-start;
+            border-bottom-left-radius: 4px;
+            border-left: 4px solid #d63031;
+        }
+
+        .input-container {
+            padding: 20px;
+            border-top: 1px solid #eee;
+            display: flex;
+            gap: 10px;
+        }
+
+        #userInput {
+            flex: 1;
+            padding: 12px 16px;
+            border: 1px solid #ddd;
+            border-radius: 25px;
+            outline: none;
+            font-size: 14px;
+        }
+
+        #userInput:focus {
+            border-color: #667eea;
+        }
+
+        #userInput:disabled {
+            background: #f8f9fa;
+            cursor: not-allowed;
+        }
+
+        #sendBtn {
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 45px;
+            height: 45px;
+            cursor: pointer;
+            font-size: 18px;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #sendBtn:hover:not(:disabled) {
+            background: #5a67d8;
+            transform: scale(1.05);
+        }
+
+        #sendBtn:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .typing-indicator {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 12px 16px;
+            background: #f1f3f5;
+            border-radius: 18px;
+            border-bottom-left-radius: 4px;
+            max-width: 100px;
+            align-self: flex-start;
+        }
+
+        .typing-text {
+            font-size: 12px;
+            color: #666;
+        }
+
+        .typing-dots {
+            display: flex;
+            gap: 3px;
+        }
+
+        .typing-dot {
+            width: 6px;
+            height: 6px;
+            background: #999;
+            border-radius: 50%;
+            animation: typing 1.4s infinite ease-in-out;
+        }
+
+        .typing-dot:nth-child(1) { animation-delay: -0.32s; }
+        .typing-dot:nth-child(2) { animation-delay: -0.16s; }
+        .typing-dot:nth-child(3) { animation-delay: 0s; }
+
+        @keyframes typing {
+            0%, 80%, 100% { 
+                transform: scale(0.8);
+                opacity: 0.5;
+            }
+            40% { 
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .welcome-message {
+            text-align: center;
+            color: #666;
+            font-style: italic;
+            margin: 20px 0;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 10px;
+        }
+
+        .model-selector {
+            margin-bottom: 10px;
+        }
+
+        .model-select {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+    <div class="chat-container">
+        <div class="chat-header">
+            <div class="header-title">🤗 Hugging Face Chatbot</div>
+            <div class="header-subtitle">Powered by Transformers</div>
+        </div>
+        
+        <div class="api-key-section">
+            <div class="model-selector">
+                <select class="model-select" id="modelSelect">
+                    <option value="microsoft/DialoGPT-medium">DialoGPT Medium (Conversational)</option>
+                    <option value="facebook/blenderbot-400M-distill">BlenderBot 400M</option>
+                    <option value="microsoft/DialoGPT-small">DialoGPT Small (Faster)</option>
+                    <option value="gpt2">GPT-2 (Text Generation)</option>
+                </select>
+            </div>
+            <input 
+                type="password" 
+                id="apiKeyInput" 
+                class="api-key-input" 
+                placeholder="Enter your Hugging Face API token..."
+            >
+            <button id="connectBtn" class="api-key-btn">Connect</button>
+            <button id="getTokenBtn" class="api-key-btn">Get Token</button>
+            <div id="apiStatus" class="api-status status-disconnected">Disconnected</div>
+        </div>
+        
+        <div class="chat-messages" id="chatMessages">
+            <div class="welcome-message">
+                <strong>Welcome to Hugging Face Chatbot!</strong><br><br>
+                To get started:<br>
+                1. Get a free API token from <a href="https://huggingface.co/settings/tokens" target="_blank">Hugging Face</a><br>
+                2. Enter your token above and click Connect<br>
+                3. Start chatting!<br><br>
+                <small>Your token is stored locally and never sent anywhere except Hugging Face API.</small>
+            </div>
+        </div>
+        
+        <div class="input-container">
+            <input 
+                type="text" 
+                id="userInput" 
+                placeholder="Type your message..." 
+                maxlength="500"
+                disabled
+            >
+            <button id="sendBtn" disabled>➤</button>
+        </div>
+    </div>
+
+    <script>
+        class HuggingFaceChatbot {
+            constructor() {
+                this.apiKey = localStorage.getItem('hf_api_key') || '';
+                this.apiUrl = 'https://api-inference.huggingface.co/models/';
+                this.currentModel = 'microsoft/DialoGPT-medium';
+                this.conversationHistory = [];
+                this.maxHistoryLength = 6; // Keep last 6 exchanges
+                
+                this.chatMessages = document.getElementById('chatMessages');
+                this.userInput = document.getElementById('userInput');
+                this.sendBtn = document.getElementById('sendBtn');
+                this.apiKeyInput = document.getElementById('apiKeyInput');
+                this.connectBtn = document.getElementById('connectBtn');
+                this.getTokenBtn = document.getElementById('getTokenBtn');
+                this.apiStatus = document.getElementById('apiStatus');
+                this.modelSelect = document.getElementById('modelSelect');
+
+                this.initializeEventListeners();
+                this.loadSavedApiKey();
+            }
+
+            initializeEventListeners() {
+                this.sendBtn.addEventListener('click', () => this.sendMessage());
+                this.userInput.addEventListener('keypress', (e) => {
+                    if (e.key === 'Enter' && !this.sendBtn.disabled) {
+                        this.sendMessage();
+                    }
+                });
+
+                this.connectBtn.addEventListener('click', () => this.connectToAPI());
+                this.getTokenBtn.addEventListener('click', () => {
+                    window.open('https://huggingface.co/settings/tokens', '_blank');
+                });
+
+                this.modelSelect.addEventListener('change', (e) => {
+                    this.currentModel = e.target.value;
+                    this.conversationHistory = []; // Clear history when changing models
+                });
+            }
+
+            loadSavedApiKey() {
+                if (this.apiKey) {
+                    this.apiKeyInput.value = this.apiKey;
+                    this.connectToAPI();
+                }
+            }
+
+            connectToAPI() {
+                const apiKey = this.apiKeyInput.value.trim();
+                if (!apiKey) {
+                    this.showError('Please enter your API token');
+                    return;
+                }
+
+                this.apiKey = apiKey;
+                localStorage.setItem('hf_api_key', apiKey);
+                
+                // Test the API connection
+                this.testConnection();
+            }
+
+            async testConnection() {
+                try {
+                    this.updateStatus('Connecting...', 'connecting');
+                    
+                    const response = await fetch(this.apiUrl + this.currentModel, {
+                        method: 'POST',
+                        headers: {
+                            'Authorization': `Bearer ${this.apiKey}`,
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({
+                            inputs: 'Hello, this is a connection test.',
+                            parameters: {
+                                max_length: 50,
+                                do_sample: true,
+                                temperature: 0.7
+                            }
+                        })
+                    });
+
+                    if (response.ok) {
+                        this.updateStatus('Connected', 'connected');
+                        this.enableChat();
+                        this.addMessage('Great! I\'m connected and ready to chat. How can I help you today?', 'bot');
+                    } else {
+                        throw new Error(`API Error: ${response.status}`);
+                    }
+                } catch (error) {
+                    this.updateStatus('Connection Failed', 'disconnected');
+                    this.showError(`Connection failed: ${error.message}`);
+                }
+            }
+
+            updateStatus(text, status) {
+                this.apiStatus.textContent = text;
+                this.apiStatus.className = `api-status status-${status}`;
+            }
+
+            enableChat() {
+                this.userInput.disabled = false;
+                this.sendBtn.disabled = false;
+                this.userInput.placeholder = 'Type your message...';
+                this.userInput.focus();
+            }
+
+            async sendMessage() {
+                const message = this.userInput.value.trim();
+                if (!message) return;
+
+                this.addMessage(message, 'user');
+                this.userInput.value = '';
+                this.disableInput();
+
+                this.showTypingIndicator();
+
+                try {
+                    const botResponse = await this.getBotResponse(message);
+                    this.hideTypingIndicator();
+                    this.addMessage(botResponse, 'bot');
+                    
+                    // Add to conversation history
+                    this.conversationHistory.push({user: message, bot: botResponse});
+                    if (this.conversationHistory.length > this.maxHistoryLength) {
+                        this.conversationHistory.shift();
+                    }
+                    
+                } catch (error) {
+                    this.hideTypingIndicator();
+                    this.showError(`Error: ${error.message}`);
+                } finally {
+                    this.enableInput();
+                }
+            }
+
+            async getBotResponse(message) {
+                // Build context from conversation history
+                let context = '';
+                if (this.currentModel.includes('DialoGPT')) {
+                    // For DialoGPT, use conversation format
+                    context = this.conversationHistory
+                        .map(exchange => `Human: ${exchange.user}\nBot: ${exchange.bot}`)
+                        .join('\n') + `\nHuman: ${message}\nBot:`;
+                } else {
+                    // For other models, use simple context
+                    context = this.conversationHistory
+                        .map(exchange => `${exchange.user} ${exchange.bot}`)
+                        .join(' ') + ` ${message}`;
+                }
+
+                const response = await fetch(this.apiUrl + this.currentModel, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${this.apiKey}`,
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        inputs: context || message,
+                        parameters: {
+                            max_length: this.currentModel.includes('gpt2') ? 150 : 100,
+                            do_sample: true,
+                            temperature: 0.7,
+                            pad_token_id: 50256
+                        }
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error(`API request failed: ${response.status}`);
+                }
+
+                const result = await response.json();
+                
+                if (result.error) {
+                    throw new Error(result.error);
+                }
+
+                // Extract the bot's response
+                let botResponse = '';
+                if (Array.isArray(result) && result[0]?.generated_text) {
+                    let generated = result[0].generated_text;
+                    
+                    if (this.currentModel.includes('DialoGPT')) {
+                        // Extract only the new bot response
+                        const botMatch = generated.split('Bot:').pop()?.split('Human:')[0]?.trim();
+                        botResponse = botMatch || generated.substring(context.length).trim();
+                    } else {
+                        // For other models, get the part after the input
+                        botResponse = generated.substring(context.length || message.length).trim();
+                    }
+                } else {
+                    botResponse = "I'm having trouble generating a response. Please try again.";
+                }
+
+                // Clean up the response
+                botResponse = botResponse
+                    .replace(/^(Bot:|AI:|Assistant:)/i, '')
+                    .replace(/\n+/g, ' ')
+                    .trim();
+
+                return botResponse || "I'm not sure how to respond to that. Could you try rephrasing?";
+            }
+
+            addMessage(message, sender) {
+                const messageDiv = document.createElement('div');
+                messageDiv.className = `message ${sender}-message`;
+                messageDiv.textContent = message;
+                
+                this.chatMessages.appendChild(messageDiv);
+                this.scrollToBottom();
+            }
+
+            showError(message) {
+                const errorDiv = document.createElement('div');
+                errorDiv.className = 'message error-message';
+                errorDiv.textContent = message;
+                
+                this.chatMessages.appendChild(errorDiv);
+                this.scrollToBottom();
+            }
+
+            showTypingIndicator() {
+                const typingDiv = document.createElement('div');
+                typingDiv.className = 'typing-indicator';
+                typingDiv.id = 'typingIndicator';
+                typingDiv.innerHTML = `
+                    <span class="typing-text">AI thinking</span>
+                    <div class="typing-dots">
+                        <div class="typing-dot"></div>
+                        <div class="typing-dot"></div>
+                        <div class="typing-dot"></div>
+                    </div>
+                `;
+                
+                this.chatMessages.appendChild(typingDiv);
+                this.scrollToBottom();
+            }
+
+            hideTypingIndicator() {
+                const typingIndicator = document.getElementById('typingIndicator');
+                if (typingIndicator) {
+                    typingIndicator.remove();
+                }
+            }
+
+            disableInput() {
+                this.userInput.disabled = true;
+                this.sendBtn.disabled = true;
+            }
+
+            enableInput() {
+                this.userInput.disabled = false;
+                this.sendBtn.disabled = false;
+                this.userInput.focus();
+            }
+
+            scrollToBottom() {
+                this.chatMessages.scrollTop = this.chatMessages.scrollHeight;
+            }
+        }
+
+        // Initialize the chatbot when the page loads
+        document.addEventListener('DOMContentLoaded', () => {
+            new HuggingFaceChatbot();
+        });
+    </script>
+</body>
+</html>
